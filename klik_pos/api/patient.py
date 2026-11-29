@@ -219,6 +219,28 @@ def _visit_type_from_reference(reference_type):
 	return None
 
 
+def _after_discharge_admission(order_doc):
+	"""IP admission for an after-discharge take-home prescription, if any."""
+	if not int(getattr(order_doc, "after_discharge", 0) or 0):
+		return None
+
+	admission = (getattr(order_doc, "inpatient_record", None) or "").strip()
+	if admission and frappe.db.exists("Inpatient Admission", admission):
+		return admission
+
+	visit = (getattr(order_doc, "patient_encounter", None) or "").strip()
+	if visit:
+		admission = (frappe.db.get_value("Patient Visit", visit, "inpatient_record") or "").strip()
+		if admission and frappe.db.exists("Inpatient Admission", admission):
+			return admission
+
+	discharge_id = (getattr(order_doc, "discharge_id", None) or "").strip()
+	if discharge_id and frappe.db.exists("Inpatient Admission", discharge_id):
+		return discharge_id
+
+	return None
+
+
 def _enrich_medication_order_summary(order, order_doc):
 	"""Attach header fields used by hospital pharmacy medication-order UI."""
 	order["healthcare_practitioner"] = (
@@ -234,7 +256,13 @@ def _enrich_medication_order_summary(order, order_doc):
 	ref_type = getattr(order_doc, "custom_reference_type", None)
 	ref_name = getattr(order_doc, "custom_reference_name", None)
 	if not ref_type or not ref_name:
-		if getattr(order_doc, "patient_encounter", None):
+		# Discharge take-home meds are created on the last OP visit, but POS must
+		# show/bill them against the IP admission so IP bulk invoicing includes them.
+		admission = _after_discharge_admission(order_doc)
+		if admission:
+			ref_type = "Inpatient Admission"
+			ref_name = admission
+		elif getattr(order_doc, "patient_encounter", None):
 			ref_type = "Patient Visit"
 			ref_name = order_doc.patient_encounter
 		elif getattr(order_doc, "inpatient_record", None):

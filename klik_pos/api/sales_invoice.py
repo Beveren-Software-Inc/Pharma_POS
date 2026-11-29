@@ -15,13 +15,22 @@ def _medication_order_is_inpatient(mo_name):
 	"""True when a Patient Medication Order is for an inpatient (Inpatient Admission reference)."""
 	if not mo_name:
 		return False
-	row = (
-		frappe.db.get_value(
-			"Patient Medication Order", mo_name, ["reference_doctype", "inpatient_record"], as_dict=True
-		)
-		or {}
-	)
-	return bool(row.get("inpatient_record")) or row.get("reference_doctype") == "Inpatient Admission"
+	fields = ["reference_doctype", "inpatient_record"]
+	meta = frappe.get_meta("Patient Medication Order")
+	if meta.has_field("after_discharge"):
+		fields.append("after_discharge")
+	if meta.has_field("patient_encounter"):
+		fields.append("patient_encounter")
+	row = frappe.db.get_value("Patient Medication Order", mo_name, fields, as_dict=True) or {}
+	if bool(row.get("inpatient_record")) or row.get("reference_doctype") == "Inpatient Admission":
+		return True
+	# Discharge take-home Rx is created on an OP visit but belongs to the IP stay.
+	if cint(row.get("after_discharge")):
+		visit = (row.get("patient_encounter") or "").strip()
+		if visit and frappe.db.get_value("Patient Visit", visit, "inpatient_record"):
+			return True
+		return True
+	return False
 
 
 def _guard_rose_pharmacy_inpatient(medication_order, profile=None):

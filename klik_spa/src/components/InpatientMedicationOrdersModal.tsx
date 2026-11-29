@@ -31,6 +31,7 @@ import {
   exportDispenseHistoryToPDF,
   patientDispensesToReportLines,
 } from "../utils/exportDispenseHistory";
+import { openPatientBarcodePrint } from "../utils/printPatientBarcode";
 
 interface InpatientMedicationOrdersModalProps {
   isOpen: boolean;
@@ -1457,8 +1458,32 @@ export default function InpatientMedicationOrdersModal({
               </>
             )}
             <button
+              type="button"
+              onClick={() => {
+                if (!patientId?.trim()) {
+                  toast.error("Select a patient before printing the barcode.");
+                  return;
+                }
+                openPatientBarcodePrint(patientId);
+              }}
+              disabled={!patientId?.trim()}
+              className="inline-flex items-center gap-1.5 rounded-md border border-beveren-500/20 bg-beveren-500/10 px-2.5 py-1 text-xs font-semibold text-beveren-700 hover:bg-beveren-600 hover:text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed dark:border-beveren-400/30 dark:bg-beveren-400/10 dark:text-beveren-300"
+              title="Print patient barcode label"
+              aria-label={
+                patientName
+                  ? `Print barcode label for ${patientName}`
+                  : "Print patient barcode label"
+              }
+            >
+              <Printer className="h-3.5 w-3.5" />
+              PB
+            </button>
+            <button
+              type="button"
               onClick={onClose}
               className="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-white/60 dark:hover:bg-gray-800 text-gray-400 hover:text-gray-600 transition-colors"
+              title="Close"
+              aria-label="Close"
             >
               <X size={18} />
             </button>

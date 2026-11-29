@@ -412,13 +412,12 @@ def _finalize_medication_orders_after_dispense(items, medication_orders, sales_o
 
 def _derive_reference_from_medication_orders(reference_type, reference_name, medication_orders):
 	"""
-	If reference_name wasn't provided by frontend, derive it from Patient Medication Order:
-	- patient_encounter -> Patient Visit
-	- inpatient_record -> Inpatient Admission
-	"""
-	if reference_name:
-		return reference_type, reference_name
+	Derive Sales Order healthcare reference from Patient Medication Order when needed.
 
+	After-discharge take-home prescriptions are created on the last OP visit, but must
+	bill to the IP admission so IP bulk invoicing picks them up. That IP preference
+	wins even if the frontend sent the discharge Patient Visit as the reference.
+	"""
 	if not medication_orders:
 		return reference_type, reference_name
 
@@ -428,9 +427,35 @@ def _derive_reference_from_medication_orders(reference_type, reference_name, med
 
 	try:
 		order_doc = frappe.get_doc("Patient Medication Order", first_order)
+		# Prefer healthcare helper when available so POS matches IP bulk-invoice linking.
+		try:
+			from healthcare.api.patient_medication_order import _resolve_sales_order_reference
+
+			ref_doctype, ref_name = _resolve_sales_order_reference(order_doc)
+			if ref_doctype and ref_name:
+				# Always honor after-discharge -> IP. For normal orders, only fill blanks.
+				if ref_doctype == "Inpatient Admission" and int(
+					getattr(order_doc, "after_discharge", 0) or 0
+				):
+					return ref_doctype, ref_name
+				if not reference_name:
+					return ref_doctype, ref_name
+		except ImportError:
+			pass
+
+		if reference_name:
+			return reference_type, reference_name
+
 		patient_visit = getattr(order_doc, "patient_encounter", None)
 		inpatient_admission = getattr(order_doc, "inpatient_record", None)
+		after_discharge = int(getattr(order_doc, "after_discharge", 0) or 0)
 
+		if after_discharge and inpatient_admission:
+			return "Inpatient Admission", inpatient_admission
+		if after_discharge and patient_visit:
+			admission = frappe.db.get_value("Patient Visit", patient_visit, "inpatient_record")
+			if admission:
+				return "Inpatient Admission", admission
 		if patient_visit:
 			return "Patient Visit", patient_visit
 		if inpatient_admission:
