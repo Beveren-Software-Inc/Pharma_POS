@@ -330,6 +330,11 @@ function MedicationDrugCell({ item }: { item: ItemRow }) {
       >
         {label}
       </span>
+      {hasText(item.instructions) && (
+        <span className="mt-1 block text-xs text-gray-700 dark:text-gray-200 whitespace-pre-wrap break-words">
+          <span className="font-semibold">Notes: </span>{item.instructions}
+        </span>
+      )}
       {tooltip}
     </>
   );
