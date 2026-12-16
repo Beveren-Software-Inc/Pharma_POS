@@ -251,6 +251,10 @@ def _enrich_medication_order_summary(order, order_doc):
 	order["healthcare_practitioner_name"] = getattr(
 		order_doc, "healthcare_practitioner_name", None
 	) or getattr(order_doc, "practitioner_name", None)
+	if not order["healthcare_practitioner_name"] and order["healthcare_practitioner"]:
+		order["healthcare_practitioner_name"] = frappe.db.get_value(
+			"Healthcare Practitioner", order["healthcare_practitioner"], "practitioner_name"
+		)
 	order["after_discharge"] = int(getattr(order_doc, "after_discharge", 0) or 0)
 
 	ref_type = getattr(order_doc, "custom_reference_type", None)
