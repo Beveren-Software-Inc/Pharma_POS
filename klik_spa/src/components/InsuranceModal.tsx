@@ -39,6 +39,7 @@ export default function InsuranceModal({
       setSelected(selectedInsurance);
       setIsCredit(selectedInsurance?.isCredit !== false);
       setError(null);
+      setList([]);
       setLoading(true);
       fetch("/api/method/klik_pos.api.health_insurance.get_health_insurance_list", {
         credentials: "include",
@@ -119,24 +120,30 @@ export default function InsuranceModal({
               </button>
               {isDropdownOpen && (
                 <ul className="absolute z-10 mt-1 w-full border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 shadow-lg max-h-48 overflow-y-auto">
-                  {list.map((item) => (
-                    <li key={item.name}>
-                      <button
-                        type="button"
-                        className="w-full px-3 py-2 text-left text-sm text-gray-900 dark:text-white hover:bg-beveren-50 dark:hover:bg-beveren-900/20"
-                        onClick={() => {
-                          setSelected(item);
-                          setIsDropdownOpen(false);
-                        }}
-                      >
-                        {item.name}
-                        {item.insurance_company ? ` (${item.insurance_company})` : ""}
-                        {item.insurance_coverage_ != null
-                          ? ` — ${item.insurance_coverage_}% coverage`
-                          : ""}
-                      </button>
+                  {list.length === 0 ? (
+                    <li className="px-3 py-2 text-sm text-gray-500 dark:text-gray-400">
+                      No insurance plans are enabled for pharmacy.
                     </li>
-                  ))}
+                  ) : (
+                    list.map((item) => (
+                      <li key={item.name}>
+                        <button
+                          type="button"
+                          className="w-full px-3 py-2 text-left text-sm text-gray-900 dark:text-white hover:bg-beveren-50 dark:hover:bg-beveren-900/20"
+                          onClick={() => {
+                            setSelected(item);
+                            setIsDropdownOpen(false);
+                          }}
+                        >
+                          {item.name}
+                          {item.insurance_company ? ` (${item.insurance_company})` : ""}
+                          {item.insurance_coverage_ != null
+                            ? ` — ${item.insurance_coverage_}% coverage`
+                            : ""}
+                        </button>
+                      </li>
+                    ))
+                  )}
                 </ul>
               )}
             </div>
