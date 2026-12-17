@@ -112,9 +112,7 @@ export default function InsuranceModal({
                 className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-left text-gray-900 dark:text-white flex items-center justify-between"
               >
                 <span className="truncate">
-                  {selected
-                    ? `${selected.name}${selected.insurance_company ? ` (${selected.insurance_company})` : ""}`
-                    : "Select Health Insurance"}
+                  {selected ? selected.name : "Select Health Insurance"}
                 </span>
                 <ChevronDown size={16} className="flex-shrink-0 ml-2" />
               </button>
@@ -136,10 +134,6 @@ export default function InsuranceModal({
                           }}
                         >
                           {item.name}
-                          {item.insurance_company ? ` (${item.insurance_company})` : ""}
-                          {item.insurance_coverage_ != null
-                            ? ` — ${item.insurance_coverage_}% coverage`
-                            : ""}
                         </button>
                       </li>
                     ))
