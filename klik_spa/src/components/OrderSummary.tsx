@@ -867,6 +867,7 @@ interface SerialSelectFieldProps {
   onChange: (value: string) => void;
   isMobile?: boolean;
   emptyLabel?: string;
+  onOpen?: () => Promise<void>;
 }
 
 const SerialSelectField = ({
@@ -877,12 +878,14 @@ const SerialSelectField = ({
   onChange,
   isMobile,
   emptyLabel = "Select Serial(s)",
+  onOpen,
 }: SerialSelectFieldProps) => {
   const normalizedOptions = normalizeSerialOptions(options);
   const labelByValue = Object.fromEntries(
     normalizedOptions.map((o) => [o.value, o.label])
   );
   const [isOpen, setIsOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState("");
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -944,7 +947,17 @@ const SerialSelectField = ({
       {/* Trigger button — shows tags when serials selected */}
       <button
         type="button"
-        onClick={() => setIsOpen(!isOpen)}
+        disabled={loading}
+        onClick={async () => {
+          if (isOpen) { setIsOpen(false); return; }
+          setLoading(true);
+          try {
+            await onOpen?.();
+            setIsOpen(true);
+          } finally {
+            setLoading(false);
+          }
+        }}
         className={cartFieldMultiSelectTriggerClass}
       >
         {count === 0 ? (
@@ -5414,6 +5427,14 @@ const handleSetSerial = (event: CustomEvent) => {
                               options={getSerialSelectOptions(item)}
                               value={itemDiscount.serialNumber || ""}
                               emptyLabel={useDispenseLot ? "Select lot(s)" : "Select Serial(s)"}
+                              onOpen={useDispenseLot ? async () => {
+                                const itemCode = item.item_code || item.id;
+                                const batchNo = getLineBatchNo(item);
+                                const key = getDispensingLotCacheKey(itemCode, batchNo);
+                                const lots = await getDispensingLots(itemCode, batchNo || undefined, true);
+                                setItemDispensingLots(prev => ({ ...prev, [key]: lots }));
+                                setSerialLotMaps(prev => ({ ...prev, [key]: buildSerialLotMap(lots) }));
+                              } : undefined}
                               onChange={(sn) => {
                                 updateItemDiscount(lineKey, "serialNumber", sn)
                                 updateItemMetadata(lineKey, { serial_no: sn || undefined })

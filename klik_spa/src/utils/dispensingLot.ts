@@ -20,7 +20,8 @@ async function fetchDispensingLotsFromApi(
     params.set("batch_no", batchNo);
   }
   const res = await fetch(
-    `/api/method/klik_pos.api.item.get_dispensing_lots_for_item?${params.toString()}`
+    `/api/method/klik_pos.api.item.get_dispensing_lots_for_item?${params.toString()}`,
+    { cache: "no-store" }
   );
   if (!res.ok) return [];
   const data = (await res.json()) as { message?: DispensingLotOption[] };
@@ -53,9 +54,16 @@ export function setDispensingLotsCache(
 
 export async function getDispensingLots(
   itemCode: string,
-  batchNo?: string
+  batchNo?: string,
+  refresh = false
 ): Promise<DispensingLotOption[]> {
   const cacheKey = getDispensingLotCacheKey(itemCode, batchNo);
+
+  if (refresh) {
+    const lots = await fetchDispensingLotsFromApi(itemCode, batchNo);
+    dispensingLotsResultCache.set(cacheKey, lots);
+    return lots;
+  }
 
   const cached = dispensingLotsResultCache.get(cacheKey);
   if (cached) {
