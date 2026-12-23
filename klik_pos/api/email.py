@@ -3,10 +3,10 @@ import json
 import frappe
 from frappe.utils import fmt_money, now
 
-from klik_pos.klik_pos.utils import get_current_pos_profile
+from klik_pos.klik_pos.utils import get_current_pos_profile, pos_api
 
 
-@frappe.whitelist()
+@pos_api
 def send_invoice_email(**kwargs):
 	"""
 	Accepts frontend payload and sends invoice email with PDF attachment.
@@ -62,7 +62,7 @@ def send_invoice_email(**kwargs):
 		frappe.throw(f"Failed to send invoice email: {e!s}")
 
 
-@frappe.whitelist()
+@pos_api
 def get_email_templates():
 	"""
 	Get all Email templates
@@ -79,7 +79,7 @@ def get_email_templates():
 		frappe.throw(f"Failed to get Email templates: {e!s}")
 
 
-@frappe.whitelist()
+@pos_api
 def get_email_template(template_name):
 	"""
 	Get a specific Email template by name

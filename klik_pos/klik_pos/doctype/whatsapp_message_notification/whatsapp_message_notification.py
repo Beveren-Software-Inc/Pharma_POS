@@ -12,6 +12,7 @@ from frappe.utils import add_to_date, datetime, nowdate
 from frappe.utils.safe_exec import get_safe_globals, safe_exec
 
 from klik_pos.api.whatsap.utils import send_whatsapp_message
+from klik_pos.klik_pos.utils import pos_api
 
 
 class WhatsAppMessageNotification(Document):
@@ -329,7 +330,7 @@ class WhatsAppMessageNotification(Document):
 			self.send_template_message(doc)
 
 
-@frappe.whitelist()
+@pos_api
 def call_trigger_notifications():
 	"""Trigger notifications"""
 	try:
@@ -358,7 +359,7 @@ def trigger_notifications(method="daily"):
 			alert.get_documents_for_today()
 
 
-@frappe.whitelist()
+@pos_api
 def send_whatsapp_for_specific_invoice(notification_name, invoice_name, mobile_number, customer_name):
 	"""
 	Send WhatsApp message for a specific invoice
@@ -407,7 +408,7 @@ def send_whatsapp_for_specific_invoice(notification_name, invoice_name, mobile_n
 		return {"success": False, "error": str(e)}
 
 
-@frappe.whitelist()
+@pos_api
 def get_recent_invoices(limit=10):
 	"""
 	Get recent submitted invoices for quick selection
@@ -442,7 +443,7 @@ def get_recent_invoices(limit=10):
 		return []
 
 
-@frappe.whitelist()
+@pos_api
 def get_invoice_details(invoice_name):
 	"""
 	Get detailed invoice information

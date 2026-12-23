@@ -1,6 +1,8 @@
 import frappe
 from frappe.utils import cint
 
+from klik_pos.klik_pos.utils import pos_api
+
 
 def _prescription_frequency_has_active_field():
 	return frappe.db.has_column("Prescription Frequency", "active")
@@ -47,7 +49,7 @@ def _fetch_active_prescription_frequencies(fields, order_by):
 	)
 
 
-@frappe.whitelist()
+@pos_api
 def get_prescription_frequencies():
 	"""
 	Fetch active Prescription Frequency records from the healthcare app.

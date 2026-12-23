@@ -3,8 +3,10 @@
 
 import frappe
 
+from klik_pos.klik_pos.utils import pos_api
 
-@frappe.whitelist()
+
+@pos_api
 def get_delivery_channel_list():
 	"""Get list of all Delivery Channels."""
 	try:

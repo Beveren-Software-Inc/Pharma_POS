@@ -10,6 +10,8 @@ from frappe.desk.form.utils import get_pdf_link
 from frappe.integrations.utils import make_post_request, make_request
 from frappe.model.document import Document
 
+from klik_pos.klik_pos.utils import pos_api
+
 
 class WhatsAppMessageTemplates(Document):
 	def validate(self):
@@ -193,7 +195,7 @@ class WhatsAppMessageTemplates(Document):
 		return header
 
 
-@frappe.whitelist()
+@pos_api
 def fetch():
 	"""Fetch templates from meta."""
 

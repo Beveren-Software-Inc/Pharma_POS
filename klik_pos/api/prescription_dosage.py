@@ -3,8 +3,10 @@
 
 import frappe
 
+from klik_pos.klik_pos.utils import pos_api
 
-@frappe.whitelist()
+
+@pos_api
 def get_prescription_dosages():
 	"""
 	Fetch all Prescription Dosage records from the healthcare app.

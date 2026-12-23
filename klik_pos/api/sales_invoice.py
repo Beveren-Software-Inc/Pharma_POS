@@ -8,7 +8,7 @@ from erpnext.accounts.doctype.sales_invoice.sales_invoice import SalesInvoice
 from frappe import _
 from frappe.utils import cint, flt
 
-from klik_pos.klik_pos.utils import get_current_pos_profile
+from klik_pos.klik_pos.utils import get_current_pos_profile, pos_api
 
 
 def _medication_order_is_inpatient(mo_name):
@@ -124,7 +124,7 @@ def _apply_pos_cost_center_filter(filters, include_all_branches=False):
 		filters["pos_profile"] = pos.name
 
 
-@frappe.whitelist(allow_guest=True)
+@pos_api
 def get_sales_invoices(
 	limit=100,
 	start=0,
@@ -484,7 +484,7 @@ def _calculate_return_quantities(invoice, items):
 		item["available_qty"] = round(item["qty"] - returned_qty_value, 6)
 
 
-@frappe.whitelist(allow_guest=True)
+@pos_api
 def get_invoice_details(invoice_id):
 	"""
 	Main function to fetch complete invoice details.
@@ -573,7 +573,7 @@ def _resolve_invoice_payment_methods(invoice_doc):
 	return payment_methods
 
 
-@frappe.whitelist(allow_guest=True)
+@pos_api
 def check_invoice_return_eligibility(invoice_id):
 	"""
 	Check if an invoice can be returned based on item restrictions.
@@ -1010,7 +1010,7 @@ def _get_address_and_customer_info(invoice):
 # 		return {"success": False, "message": str(e)}
 
 
-@frappe.whitelist()
+@pos_api
 def create_and_submit_invoice(data):
 	try:
 		import time
@@ -1197,7 +1197,7 @@ def create_and_submit_invoice(data):
 		return {"success": False, "message": str(outer_e)}
 
 
-@frappe.whitelist()
+@pos_api
 def create_draft_invoice(data):
 	try:
 		(
@@ -1259,7 +1259,7 @@ def create_draft_invoice(data):
 		return {"success": False, "message": str(e)}
 
 
-@frappe.whitelist()
+@pos_api
 def update_draft_invoice(data):
 	"""Update an existing draft Sales Invoice with the latest POS cart/payment data."""
 	try:
@@ -2870,7 +2870,7 @@ def ensure_negative_payments_for_pos_return(doc, method):
 		pass
 
 
-@frappe.whitelist()
+@pos_api
 def return_sales_invoice(invoice_name):
 	frappe.db.savepoint("pos_return")
 	try:
@@ -3802,7 +3802,7 @@ def get_customer_receivable_account(customer, company):
 		return frappe.db.get_value("Company", company, "default_receivable_account")
 
 
-@frappe.whitelist()
+@pos_api
 def returned_qty(customer, sales_invoice, item):
 	"""
 	Get total returned quantity for a specific item (item_code) against a given sales invoice.
@@ -3838,7 +3838,7 @@ def returned_qty(customer, sales_invoice, item):
 	}  # Round to 6 decimal places to avoid precision issues
 
 
-@frappe.whitelist()
+@pos_api
 def get_valid_sales_invoices(doctype, txt, searchfield, start, page_len, filters=None):
 	"""Get valid sales invoices based on filters for multi-invoice returns"""
 	filters = filters or {}
@@ -3907,7 +3907,7 @@ def get_valid_sales_invoices(doctype, txt, searchfield, start, page_len, filters
 	return frappe.db.sql(query, query_params)
 
 
-@frappe.whitelist()
+@pos_api
 def get_customer_invoices_for_return(customer, start_date=None, end_date=None, shipping_address=None):
 	"""Get all invoices for a customer within date range that can be returned"""
 	try:
@@ -4053,7 +4053,7 @@ def get_customer_invoices_for_return(customer, start_date=None, end_date=None, s
 		return {"success": False, "error": str(e)}
 
 
-@frappe.whitelist()
+@pos_api
 def create_partial_return(
 	invoice_name, return_items, payment_method=None, return_amount=None, expected_return_amount=None
 ):
@@ -4340,7 +4340,7 @@ def create_partial_return(
 		return {"success": False, "message": str(e)}
 
 
-@frappe.whitelist()
+@pos_api
 def create_multi_invoice_return(return_data):
 	"""Create multiple return invoices for items from different invoices"""
 	try:
@@ -4378,7 +4378,7 @@ def create_multi_invoice_return(return_data):
 		return {"success": False, "message": str(e)}
 
 
-@frappe.whitelist()
+@pos_api
 def delete_draft_invoice(invoice_id):
 	"""
 	Delete a draft sales invoice.
@@ -4408,7 +4408,7 @@ def delete_draft_invoice(invoice_id):
 		return {"success": False, "error": str(e)}
 
 
-@frappe.whitelist()
+@pos_api
 def submit_draft_invoice(invoice_id):
 	"""
 	Submit a draft sales invoice directly without payment dialog.

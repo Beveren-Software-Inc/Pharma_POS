@@ -2,10 +2,10 @@ import frappe
 from frappe import _
 
 from klik_pos.api.sales_invoice import get_current_pos_opening_entry
-from klik_pos.klik_pos.utils import get_current_pos_profile
+from klik_pos.klik_pos.utils import get_current_pos_profile, pos_api
 
 
-@frappe.whitelist()
+@pos_api
 def get_pos_profiles_for_user():
 	"""
 	Return a list of POS Profiles assigned to the current user.
@@ -140,7 +140,7 @@ def _get_profile_default_status(profile_name, user):
 	return {"is_default": is_default, "in_applicable_users": in_applicable_users}
 
 
-@frappe.whitelist()
+@pos_api
 def get_pos_details():
 	# Determine active POS Profile: prefer the one from the current open entry if any
 	current_opening_entry = get_current_pos_opening_entry()

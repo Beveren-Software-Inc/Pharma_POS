@@ -1,10 +1,10 @@
 import frappe
 from frappe import _
 
-from klik_pos.klik_pos.utils import get_current_pos_profile
+from klik_pos.klik_pos.utils import get_current_pos_profile, pos_api
 
 
-@frappe.whitelist(allow_guest=True)
+@pos_api
 def get_sales_tax_categories():
 	try:
 		tax_categories = frappe.get_all(
@@ -54,7 +54,7 @@ def get_default_sales_tax_charges():
 	return pos_doc.taxes_and_charges
 
 
-@frappe.whitelist(allow_guest=True)
+@pos_api
 def get_item_tax_template_for_item(item_code, company=None):
 	"""Get the default item tax template for an item (from Item.taxes or Item Group hierarchy)."""
 	try:
@@ -101,7 +101,7 @@ def get_item_tax_template_for_item(item_code, company=None):
 		return {"success": False, "error": str(e), "item_tax_template": None}
 
 
-@frappe.whitelist(allow_guest=True)
+@pos_api
 def get_item_tax_templates(company=None):
 	"""List Item Tax Templates for the company (for cart dropdown)."""
 	try:
@@ -121,7 +121,7 @@ def get_item_tax_templates(company=None):
 		return {"success": False, "error": str(e), "data": []}
 
 
-@frappe.whitelist(allow_guest=True)
+@pos_api
 def get_item_tax_template_rate(item_tax_template):
 	"""Get effective tax rate (sum of all tax rates) for an Item Tax Template. Returns 0 if None/empty."""
 	try:
@@ -140,7 +140,7 @@ def get_item_tax_template_rate(item_tax_template):
 		return {"success": False, "error": str(e), "rate": 0.0}
 
 
-@frappe.whitelist(allow_guest=True)
+@pos_api
 def get_item_tax_template_rates(templates):
 	"""Get effective tax rates for multiple Item Tax Templates. Returns dict template_name -> rate."""
 	try:
@@ -173,7 +173,7 @@ def get_item_tax_template_rates(templates):
 		return {"success": False, "error": str(e), "rates": {}}
 
 
-@frappe.whitelist(allow_guest=True)
+@pos_api
 def get_free_item_tax_amount(items):
 	"""
 	Return total tax amount for a list of free items (item_code, qty, optional uom).

@@ -13,6 +13,8 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, flt, getdate, nowdate
 
+from klik_pos.klik_pos.utils import pos_api
+
 PHARMACY_VISIT_TYPE = "Pharmacy"
 OPEN_LOT_STATUSES = ("Active", "Partially Sold")
 
@@ -250,7 +252,7 @@ def advance_refill_schedule(doc, method=None) -> None:
 # --------------------------------------------------------------------------- #
 # PHA-116 - shelf / rack label
 # --------------------------------------------------------------------------- #
-@frappe.whitelist()
+@pos_api
 def get_shelf_label_data(item_code: str, price_list: str | None = None) -> dict | None:
 	"""Item name + retail price, for a shelf-edge / rack label."""
 	if not item_code or not frappe.db.exists("Item", item_code):
@@ -307,7 +309,7 @@ def get_shelf_label_data(item_code: str, price_list: str | None = None) -> dict 
 	}
 
 
-@frappe.whitelist()
+@pos_api
 def get_shelf_labels_for_group(item_group: str, limit: int = 200) -> list[dict]:
 	"""Bulk shelf labels - used when re-labelling a whole rack."""
 	items = frappe.get_all(

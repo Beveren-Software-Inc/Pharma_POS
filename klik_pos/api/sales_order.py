@@ -4,6 +4,7 @@ import frappe
 from frappe.utils import flt, getdate, nowdate, nowtime
 
 from klik_pos.api.patient import resolve_patient_from_customer
+from klik_pos.klik_pos.utils import pos_api
 
 
 def _to_bool(value):
@@ -530,7 +531,7 @@ def _resolve_patient_for_hospital_order(data, medication_orders):
 	return None
 
 
-@frappe.whitelist()
+@pos_api
 def get_batch_label_details(batch_nos):
 	try:
 		normalized_batch_nos = _normalize_batch_nos(batch_nos)
@@ -883,7 +884,7 @@ def _resolve_dispense_visit_type(order, hold_payload=None):
 	return _visit_type_from_reference(ref_type)
 
 
-@frappe.whitelist()
+@pos_api
 def create_and_submit_hospital_sales_order(data):
 	try:
 		from klik_pos.klik_pos.utils import require_pos_access
@@ -963,7 +964,7 @@ def create_and_submit_hospital_sales_order(data):
 		return {"success": False, "message": str(e)}
 
 
-@frappe.whitelist()
+@pos_api
 def create_draft_hospital_sales_order(data):
 	"""Save a held hospital dispense cart as a draft Sales Order (not submitted)."""
 	try:
@@ -1030,7 +1031,7 @@ def create_draft_hospital_sales_order(data):
 		return {"success": False, "message": str(e)}
 
 
-@frappe.whitelist()
+@pos_api
 def get_draft_hospital_sales_order(sales_order_name):
 	"""Load a held draft hospital Sales Order for POS cart restore."""
 	try:
@@ -1074,7 +1075,7 @@ def get_draft_hospital_sales_order(sales_order_name):
 		return {"success": False, "message": str(e)}
 
 
-@frappe.whitelist()
+@pos_api
 def delete_draft_hospital_sales_order(sales_order_name):
 	"""Delete a held draft hospital Sales Order."""
 	try:
@@ -1392,7 +1393,7 @@ def _get_dispense_order_billing_info(sales_order_name):
 	}
 
 
-@frappe.whitelist()
+@pos_api
 def get_dispense_order_details(sales_order_name):
 	"""
 	Full POS hospital dispense order (Sales Order) details for the invoice/order view page.
@@ -1494,7 +1495,7 @@ def _apply_date_range_filter(filters, field, from_date=None, to_date=None):
 		filters[field] = ["<=", to_val]
 
 
-@frappe.whitelist()
+@pos_api
 def get_pos_dispense_history(limit=100, start=0, search="", cashier_name=None, from_date=None, to_date=None):
 	"""List POS hospital dispense Sales Orders (submitted and held drafts)."""
 	try:
@@ -1678,7 +1679,7 @@ def get_pos_dispense_history(limit=100, start=0, search="", cashier_name=None, f
 		return {"success": False, "error": str(e)}
 
 
-@frappe.whitelist()
+@pos_api
 def create_dispense_return(sales_order_name, return_items):
 	"""Create and submit a partial return Delivery Note against a hospital dispense order."""
 	try:

@@ -2,10 +2,10 @@ import frappe
 from frappe import _
 
 from klik_pos.api.sales_invoice import get_current_pos_opening_entry
-from klik_pos.klik_pos.utils import get_current_pos_profile
+from klik_pos.klik_pos.utils import get_current_pos_profile, pos_api
 
 
-@frappe.whitelist()
+@pos_api
 def get_payment_modes():
 	try:
 		# Get pos_profile from query params if provided, otherwise use current profile
@@ -32,7 +32,7 @@ def get_payment_modes():
 		return {"success": False, "error": str(e)}
 
 
-@frappe.whitelist()
+@pos_api
 def get_all_mode_of_payment():
 	try:
 		mode_of_payments = frappe.get_all(
@@ -46,7 +46,7 @@ def get_all_mode_of_payment():
 		return {"success": False, "message": str(e)}
 
 
-@frappe.whitelist()
+@pos_api
 def get_opening_entry_payment_summary():
 	"""
 	Get payment summary for the current POS opening entry.

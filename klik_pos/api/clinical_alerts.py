@@ -16,6 +16,8 @@ import json
 import frappe
 from frappe import _
 
+from klik_pos.klik_pos.utils import pos_api
+
 # Notes that mean "no allergy" - do not mine these for drug tokens.
 _NO_ALLERGY_PREFIXES = (
 	"nkda",
@@ -156,7 +158,7 @@ def check_dispense_safety(patient=None, items=None):
 	return {"has_alerts": bool(alerts), "alerts": alerts}
 
 
-@frappe.whitelist()
+@pos_api
 def check_dispense_safety_api(patient=None, items=None):
 	"""Whitelisted wrapper so the POS UI can pre-check a cart before dispensing."""
 	return check_dispense_safety(patient=patient, items=items)

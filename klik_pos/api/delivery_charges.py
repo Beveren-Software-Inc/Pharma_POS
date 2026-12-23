@@ -1,8 +1,10 @@
 import frappe
 from frappe.utils import flt
 
+from klik_pos.klik_pos.utils import pos_api
 
-@frappe.whitelist()
+
+@pos_api
 def get_delivery_fee(distance, company=None, grand_total=None):
 	"""Return the configured delivery fee for a given distance in km.
 
@@ -122,7 +124,7 @@ def _ensure_delivery_charge_item():
 	return item.name
 
 
-@frappe.whitelist()
+@pos_api
 def get_delivery_charge_tax_amount(amount, company=None):
 	amount = flt(amount or 0)
 	print(f"Calculating tax for delivery charge amount: {amount}")

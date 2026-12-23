@@ -10,8 +10,10 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt
 
+from klik_pos.klik_pos.utils import pos_api
 
-@frappe.whitelist()
+
+@pos_api
 def get_health_insurance_list():
 	"""
 	Return list of Health Insurance docs with name, insurance_company,

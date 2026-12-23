@@ -3,8 +3,10 @@
 
 import frappe
 
+from klik_pos.klik_pos.utils import pos_api
 
-@frappe.whitelist()
+
+@pos_api
 def get_delivery_personnel_list(delivery_via: str | None = None):
 	"""Get list of delivery personnel (optionally filtered by Delivery Channel)."""
 	try:
