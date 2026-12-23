@@ -7,12 +7,14 @@ import frappe
 from frappe import _
 from frappe.utils import flt, nowdate, strip_html_tags
 
+from klik_pos.klik_pos.utils import pos_api
+
 
 def _to_bool(value):
 	return value in (1, "1", True, "true", "True")
 
 
-@frappe.whitelist()
+@pos_api
 def search_employees(search_query: str = "", limit: int = 20):
 	"""Search employees for internal medicine dispensing."""
 	try:
@@ -254,7 +256,7 @@ def _create_unpaid_internal_employee_invoice_from_so(sales_order, employee_id, c
 	return invoice.name
 
 
-@frappe.whitelist()
+@pos_api
 def create_employee_dispense_invoice(
 	data=None, employee=None, items=None, company=None, cost_center=None, patient=None
 ):

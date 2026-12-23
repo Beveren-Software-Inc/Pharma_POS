@@ -11,6 +11,8 @@ Classification keys off ``Item.custom_drug_category`` (the formulary's own class
 import frappe
 from frappe.utils import cint, flt, nowtime, today
 
+from klik_pos.klik_pos.utils import pos_api
+
 # Substrings (lowercased) in Item.custom_drug_category that mark a drug as controlled.
 _CONTROLLED_CATEGORY_KEYWORDS = (
 	"controlled",
@@ -139,7 +141,7 @@ def record_controlled_dispense(invoice_doc, items):
 		frappe.log_error(frappe.get_traceback(), "record_controlled_dispense failed")
 
 
-@frappe.whitelist()
+@pos_api
 def get_controlled_flags(item_codes=None):
 	"""Return {item_code: is_controlled} so the UI can badge controlled drugs."""
 	import json

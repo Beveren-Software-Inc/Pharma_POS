@@ -4,10 +4,10 @@ import frappe
 from frappe.core.doctype.sms_settings.sms_settings import send_sms
 from frappe.utils import fmt_money, now
 
-from klik_pos.klik_pos.utils import get_current_pos_profile
+from klik_pos.klik_pos.utils import get_current_pos_profile, pos_api
 
 
-@frappe.whitelist()
+@pos_api
 def send_invoice_sms(**kwargs):
 	"""
 	Accepts frontend payload and sends invoice SMS using ERPNext's built-in SMS functionality.
@@ -63,7 +63,7 @@ Thank you!
 		frappe.throw(f"Failed to send SMS: {e!s}")
 
 
-@frappe.whitelist()
+@pos_api
 def send_sms_message(**kwargs):
 	"""
 	Send a simple SMS message using ERPNext's built-in SMS functionality.
@@ -102,7 +102,7 @@ def send_sms_message(**kwargs):
 		frappe.throw(f"Failed to send SMS: {e!s}")
 
 
-@frappe.whitelist()
+@pos_api
 def get_sms_settings():
 	"""
 	Get SMS settings from ERPNext to check if SMS is configured.

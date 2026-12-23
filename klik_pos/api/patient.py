@@ -4,6 +4,7 @@
 import frappe
 from frappe.utils import strip_html
 
+from klik_pos.klik_pos.utils import pos_api
 from klik_pos.util.api_utility import get_next_transaction_number
 
 
@@ -324,7 +325,7 @@ def resolve_patient_from_customer(customer):
 	return None
 
 
-@frappe.whitelist()
+@pos_api
 def resolve_patient_for_customer(customer: str):
 	"""Return Patient summary for a selected POS customer (hospital pharmacy)."""
 	patient_name = resolve_patient_from_customer(customer)
@@ -344,7 +345,7 @@ def resolve_patient_for_customer(customer: str):
 	return row
 
 
-@frappe.whitelist()
+@pos_api
 def resolve_customer_for_patient(patient: str):
 	"""Return Customer summary for a selected Healthcare Patient (hospital pharmacy)."""
 	customer_name = resolve_customer_from_patient(patient)
@@ -360,7 +361,7 @@ def resolve_customer_for_patient(patient: str):
 	return row
 
 
-@frappe.whitelist()
+@pos_api
 def get_print_formats_for_doctype(doctype: str):
 	"""Return available print formats for a DocType (for POS print menus)."""
 	doctype = (doctype or "").strip()
@@ -416,7 +417,7 @@ def get_print_formats_for_doctype(doctype: str):
 	return {"formats": formats, "default": default_format or "Standard"}
 
 
-@frappe.whitelist()
+@pos_api
 def search_patients(search_query: str):
 	"""
 	Search for Patients by name, file no (patient id), id number, mobile, or document name.
@@ -478,7 +479,7 @@ def search_patients(search_query: str):
 		frappe.throw(f"Failed to search Patients: {e!s}")
 
 
-@frappe.whitelist()
+@pos_api
 def get_pending_inpatient_medication_orders(patient: str, include_unsigned: int | str | bool = 0):
 	"""
 	Get Inpatient Medication Orders for dispensing.
@@ -559,7 +560,7 @@ def get_pending_inpatient_medication_orders(patient: str, include_unsigned: int 
 		frappe.throw(f"Failed to fetch Patient Medication Orders: {e!s}")
 
 
-@frappe.whitelist()
+@pos_api
 def get_patient_medication_order_history(patient: str, limit: int = 50):
 	"""
 	Get completed/non-pending medication orders for a patient.
@@ -640,7 +641,7 @@ def _apply_date_range_filter(filters, field, from_date=None, to_date=None):
 		filters[field] = ["<=", to_val]
 
 
-@frappe.whitelist()
+@pos_api
 def get_patient_legacy_dispensed_medications(patient: str, limit: int = 50, from_date=None, to_date=None):
 	"""
 	Legacy Sales Transactions (+ line items) for a patient.
@@ -817,7 +818,7 @@ def _pos_dispense_item_to_dict(row, dn_match=None, expiry_by_batch=None) -> dict
 	}
 
 
-@frappe.whitelist()
+@pos_api
 def get_patient_pos_dispensed_medications(patient: str, limit: int = 50, from_date=None, to_date=None):
 	"""
 	Submitted POS hospital dispenses (Sales Order + Delivery Note lines) for a patient.
@@ -957,7 +958,7 @@ def _subscription_plan_item_to_dict(row) -> dict:
 	}
 
 
-@frappe.whitelist()
+@pos_api
 def get_subscription_medication_plans(
 	patient: str | None = None, search: str = "", limit: int = 50, start: int = 0
 ):
@@ -1263,7 +1264,7 @@ def _get_patient_upload_documents(patient: str):
 	return documents
 
 
-@frappe.whitelist()
+@pos_api
 def get_patient_documents(patient: str | None = None, customer: str | None = None):
 	"""Return Healthcare patient upload documents for POS (by patient or customer)."""
 	try:
@@ -1287,7 +1288,7 @@ def get_patient_documents(patient: str | None = None, customer: str | None = Non
 		return {"success": False, "message": str(e), "patient_documents": []}
 
 
-@frappe.whitelist()
+@pos_api
 def get_patient_history_summary(patient: str, limit: int = 10):
 	"""
 	Patient details plus recent visits and medication orders for POS history tab.
@@ -1365,7 +1366,7 @@ def get_patient_history_summary(patient: str, limit: int = 10):
 		frappe.throw(f"Failed to fetch patient history: {e!s}")
 
 
-@frappe.whitelist()
+@pos_api
 def get_open_pharmacy_patient_visits(
 	patient: str,
 	limit: int = 20,
@@ -1576,14 +1577,14 @@ def _document_visit_date(doctype=None, name=None, doc=None):
 	return _iso_date(getattr(doc, "creation", None))
 
 
-@frappe.whitelist()
+@pos_api
 def get_patient_visit_date(doctype: str, name: str):
 	if not doctype or not name:
 		frappe.throw("Document type and name are required")
 	return {"success": True, "date": _document_visit_date(doctype, name)}
 
 
-@frappe.whitelist()
+@pos_api
 def create_patient_visit(patient: str):
 	"""
 	Create and submit a non-charging pharmacy patient visit from POS.

@@ -1,10 +1,10 @@
 import frappe
 from frappe import _
 
-from klik_pos.klik_pos.utils import clear_pos_profile_cache
+from klik_pos.klik_pos.utils import clear_pos_profile_cache, pos_api
 
 
-@frappe.whitelist(allow_guest=True)
+@pos_api
 def clear_backend_cache():
 	"""
 	Clear backend cache including POS profile cache.

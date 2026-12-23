@@ -11,10 +11,10 @@ from frappe.desk.form.utils import get_pdf_link
 from frappe.integrations.utils import make_post_request
 from frappe.utils import get_url
 
-from klik_pos.klik_pos.utils import get_current_pos_profile
+from klik_pos.klik_pos.utils import get_current_pos_profile, pos_api
 
 
-@frappe.whitelist()
+@pos_api
 def send_whatsapp_message(
 	to_number,
 	message_type="text",
@@ -433,7 +433,7 @@ def get_custom_attachment_url(attachment_path):
 
 
 # Frontend-friendly wrapper functions
-@frappe.whitelist()
+@pos_api
 def send_whatsapp_text(to_number, message_content, reference_doctype=None, reference_name=None):
 	"""Whitelisted function for sending text messages from frontend"""
 	return send_whatsapp_message(
@@ -445,7 +445,7 @@ def send_whatsapp_text(to_number, message_content, reference_doctype=None, refer
 	)
 
 
-@frappe.whitelist()
+@pos_api
 def send_whatsapp_template(
 	to_number,
 	template_name,
@@ -467,7 +467,7 @@ def send_whatsapp_template(
 	)
 
 
-@frappe.whitelist()
+@pos_api
 def get_whatsapp_templates():
 	"""Get list of available WhatsApp templates"""
 	templates = frappe.get_all(
@@ -478,7 +478,7 @@ def get_whatsapp_templates():
 	return templates
 
 
-@frappe.whitelist()
+@pos_api
 def test_whatsapp_connection():
 	"""Test WhatsApp API connection"""
 	try:
@@ -519,7 +519,7 @@ def test_whatsapp_connection():
 		return {"success": False, "error": f"Connection test failed: {error_message}"}
 
 
-@frappe.whitelist()
+@pos_api
 def troubleshoot_whatsapp_error(error_message):
 	"""
 	Troubleshoot common WhatsApp API errors and provide solutions
@@ -625,7 +625,7 @@ def troubleshoot_whatsapp_error(error_message):
 		}
 
 
-@frappe.whitelist()
+@pos_api
 def validate_phone_number_format(phone_number):
 	"""
 	Validate and format phone number for WhatsApp API
@@ -671,7 +671,7 @@ def validate_phone_number_format(phone_number):
 		return {"valid": False, "error": f"Validation error: {e!s}"}
 
 
-@frappe.whitelist()
+@pos_api
 def get_whatsapp_template_status(template_name):
 	"""
 	Check the status of a WhatsApp template
@@ -705,7 +705,7 @@ def get_whatsapp_template_status(template_name):
 		}
 
 
-@frappe.whitelist()
+@pos_api
 def send_bulk_whatsapp_messages(
 	recipients,
 	message_type="text",
@@ -759,7 +759,7 @@ def send_bulk_whatsapp_messages(
 	}
 
 
-@frappe.whitelist()
+@pos_api
 def test_invoice_with_pdf(phone_number, invoice_no, message="Your invoice is ready! Maniac"):
 	"""
 	Test sending invoice with PDF attachment
@@ -861,7 +861,7 @@ def test_invoice_with_pdf(phone_number, invoice_no, message="Your invoice is rea
 		}
 
 
-@frappe.whitelist()
+@pos_api
 def test_simple_text_message(phone_number, message="Test message"):
 	"""
 	Test simple text message to debug the 400 error
@@ -939,7 +939,7 @@ def test_simple_text_message(phone_number, message="Test message"):
 		}
 
 
-@frappe.whitelist()
+@pos_api
 def test_template_with_parameters(template_name, phone_number, parameters=None):
 	"""
 	Test a specific template with parameters to debug the 400 error

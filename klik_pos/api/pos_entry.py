@@ -7,10 +7,14 @@ from frappe.utils import now_datetime, today
 
 # Import for clearing cache
 from klik_pos.api.cache import clear_backend_cache
-from klik_pos.klik_pos.utils import clear_pos_profile_cache, get_current_pos_profile
+from klik_pos.klik_pos.utils import (
+	clear_pos_profile_cache,
+	get_current_pos_profile,
+	pos_api,
+)
 
 
-@frappe.whitelist()
+@pos_api
 def open_pos():
 	"""Check if the current user has an open POS Opening Entry."""
 	user = frappe.session.user
@@ -29,7 +33,7 @@ def open_pos():
 	return True if open_entry else False
 
 
-@frappe.whitelist()
+@pos_api
 def create_opening_entry():
 	"""
 	Create a POS Opening Entry with balance details only.
@@ -163,7 +167,7 @@ def validate_opening_entry(doc, method):
 		frappe.throw(_("Cashier {0} already has an open entry: {1}").format(cashier_name, exists))
 
 
-@frappe.whitelist()
+@pos_api
 def create_closing_entry():
 	"""
 	Create a POS Closing Entry for the current user's open POS Opening Entry.

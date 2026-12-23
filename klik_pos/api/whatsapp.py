@@ -4,7 +4,7 @@ import frappe
 from frappe.utils import fmt_money, now
 
 from klik_pos.api.whatsap.utils import send_whatsapp_message
-from klik_pos.klik_pos.utils import get_current_pos_profile
+from klik_pos.klik_pos.utils import get_current_pos_profile, pos_api
 
 
 def _send_invoice_whatsapp(invoice_name=None, mobile_no=None, message=None, customer_name=None):
@@ -56,7 +56,7 @@ def _send_invoice_whatsapp(invoice_name=None, mobile_no=None, message=None, cust
 		frappe.throw(f"Failed to send WhatsApp message: {e!s}")
 
 
-@frappe.whitelist()
+@pos_api
 def deliver_invoice_via_whatsapp(**kwargs):
 	"""
 	Called from frontend with data payload
@@ -70,7 +70,7 @@ def deliver_invoice_via_whatsapp(**kwargs):
 	)
 
 
-@frappe.whitelist()
+@pos_api
 def send_invoice_whatsapp(**kwargs):
 	"""
 	Accepts frontend payload and sends invoice WhatsApp message with PDF attachment.
@@ -123,7 +123,7 @@ def send_invoice_whatsapp(**kwargs):
 		frappe.throw(f"Failed to send WhatsApp message: {e!s}")
 
 
-@frappe.whitelist()
+@pos_api
 def send_template_whatsapp(**kwargs):
 	"""
 	Send template WhatsApp message from frontend
@@ -167,7 +167,7 @@ def send_template_whatsapp(**kwargs):
 		frappe.throw(f"Failed to send WhatsApp message: {e!s}")
 
 
-@frappe.whitelist()
+@pos_api
 def deliver_invoice_via_whatsapp_doc(invoice_name, mobile_no=None, message=None):
 	"""
 	Called from Sales Invoice form button
@@ -186,7 +186,7 @@ def deliver_invoice_via_whatsapp_doc(invoice_name, mobile_no=None, message=None)
 	)
 
 
-@frappe.whitelist()
+@pos_api
 def get_whatsapp_templates():
 	"""
 	Get all WhatsApp message templates
@@ -217,7 +217,7 @@ def get_whatsapp_templates():
 		frappe.throw(f"Failed to get WhatsApp templates: {e!s}")
 
 
-@frappe.whitelist()
+@pos_api
 def get_whatsapp_template(template_name):
 	"""
 	Get a specific WhatsApp template by name

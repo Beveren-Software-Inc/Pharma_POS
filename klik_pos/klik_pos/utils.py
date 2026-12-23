@@ -1,3 +1,5 @@
+from functools import wraps
+
 import frappe
 from frappe import _
 
@@ -38,6 +40,22 @@ def require_pos_access():
 	if frappe.db.exists("POS Profile User", {"user": user}):
 		return
 	frappe.throw(_("You are not permitted to use the Point of Sale."), frappe.PermissionError)
+
+
+def pos_api(fn):
+	"""Whitelist a POS method for logged-in POS users only.
+
+	Guest access is denied, then ``require_pos_access`` checks that the caller
+	has a POS/pharmacy/sales role or belongs to a POS Profile. The check runs
+	outside the method body so a broad ``except Exception`` cannot swallow it.
+	"""
+
+	@wraps(fn)
+	def wrapper(*args, **kwargs):
+		require_pos_access()
+		return fn(*args, **kwargs)
+
+	return frappe.whitelist(allow_guest=False)(wrapper)
 
 
 def get_current_pos_profile():

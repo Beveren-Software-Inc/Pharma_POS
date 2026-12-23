@@ -5,7 +5,7 @@ from erpnext.setup.utils import get_exchange_rate
 from frappe import _
 from frappe.utils import flt, getdate
 
-from klik_pos.klik_pos.utils import get_current_pos_profile
+from klik_pos.klik_pos.utils import get_current_pos_profile, pos_api
 
 
 def _get_customers_matching_patient_ids(like_param: str, limit: int = 500) -> list[str]:
@@ -31,7 +31,7 @@ def _get_customers_matching_patient_ids(like_param: str, limit: int = 500) -> li
 	return list({row.customer for row in matches if row.customer})
 
 
-@frappe.whitelist(allow_guest=True)
+@pos_api
 def get_customers(limit: int = 100, start: int = 0, search: str = ""):
 	"""
 	Fetch customers with structured primary contact & address details.
@@ -295,7 +295,7 @@ def get_user_company_and_currency():
 	return default_company, company_currency
 
 
-@frappe.whitelist(allow_guest=True)
+@pos_api
 def get_customer_addresses(customer: str):
 	"""Get all addresses for a specific customer"""
 	try:
@@ -333,7 +333,7 @@ def get_customer_addresses(customer: str):
 		return []
 
 
-@frappe.whitelist()
+@pos_api
 def get_currency_exchange_rate(from_currency: str, to_currency: str, transaction_date: str | None = None):
 	"""
 	Get exchange rate from `from_currency` to `to_currency`.
@@ -356,7 +356,7 @@ def get_currency_exchange_rate(from_currency: str, to_currency: str, transaction
 		return {"success": False, "error": str(e)}
 
 
-@frappe.whitelist(allow_guest=True)
+@pos_api
 def get_customer_info(customer_name: str):
 	"""Fetch comprehensive customer document by customer name or ID."""
 	try:
@@ -444,7 +444,7 @@ def get_customer_info(customer_name: str):
 		return {"success": False, "error": str(e)}
 
 
-@frappe.whitelist()
+@pos_api
 def create_or_update_customer(customer_data):
 	try:
 		if isinstance(customer_data, str):
@@ -576,7 +576,7 @@ def get_or_create_customer(name, email, phone, country, name_arabic="", data=Non
 		raise e
 
 
-@frappe.whitelist(allow_guest=True)
+@pos_api
 def get_customer_groups():
 	"""Fetch customer groups based on POS profile configuration."""
 	try:
@@ -616,7 +616,7 @@ def get_customer_groups():
 		return {"success": False, "error": str(e)}
 
 
-@frappe.whitelist(allow_guest=True)
+@pos_api
 def get_territories():
 	"""Fetch all territories for dropdown selection."""
 	try:
@@ -701,7 +701,7 @@ def create_or_update_address(customer_id, customer_name, address_data, country):
 	return doc
 
 
-@frappe.whitelist()
+@pos_api
 def update_customer(customer_id, customer_data):
 	if isinstance(customer_data, str):
 		customer_data = json.loads(customer_data)
@@ -785,7 +785,7 @@ def update_customer(customer_id, customer_data):
 		return {"success": False, "error": str(e)}
 
 
-@frappe.whitelist()
+@pos_api
 def get_customer_statistics(customer_id):
 	"""Get customer statistics including total orders and total spent"""
 	try:
@@ -874,7 +874,7 @@ def get_customer_statistics(customer_id):
 		return {"success": False, "error": str(e)}
 
 
-@frappe.whitelist()
+@pos_api
 def get_loyalty_redemption_preview(customer_id, points_to_redeem, grand_total):
 	"""
 	Preview loyalty redemption: return loyalty_amount and validation for POS.
@@ -964,7 +964,7 @@ def get_loyalty_redemption_preview(customer_id, points_to_redeem, grand_total):
 		return {"success": False, "error": str(e), "loyalty_amount": 0, "amount_to_pay": gt}
 
 
-@frappe.whitelist(allow_guest=True)
+@pos_api
 def get_global_totals():
 	"""Return global totals for customers and invoices for dashboard cards."""
 	try:
@@ -993,7 +993,7 @@ def get_global_totals():
 		}
 
 
-@frappe.whitelist(allow_guest=False)
+@pos_api
 def check_customer_permission(customer_name):
 	"""Check if user has permission to access a specific customer"""
 	try:

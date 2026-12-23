@@ -1,18 +1,21 @@
 import frappe
 from frappe import _
 
+from klik_pos.klik_pos.utils import pos_api
+
 
 @frappe.whitelist()
 def get_csrf_token():
 	"""Return the current session CSRF token for the POS SPA."""
+	if frappe.session.user == "Guest":
+		frappe.throw(_("Login required"), frappe.AuthenticationError)
 	token = frappe.sessions.get_csrf_token()
 	# Persist for logged-in users so the next POST can validate the header.
-	if frappe.session.user != "Guest":
-		frappe.db.commit()
+	frappe.db.commit()
 	return token
 
 
-@frappe.whitelist(allow_guest=True)
+@frappe.whitelist()
 def logout():
 	"""End the current Frappe/desk session from the POS SPA.
 
@@ -23,7 +26,7 @@ def logout():
 	return "Logged Out"
 
 
-@frappe.whitelist()
+@pos_api
 def get_user_roles():
 	"""
 	Get the current user's roles and determine if they have administrative privileges.
@@ -51,7 +54,7 @@ def get_user_roles():
 		return {"success": False, "error": str(e)}
 
 
-@frappe.whitelist()
+@pos_api
 def get_current_user_info():
 	"""
 	Get comprehensive current user information including roles and POS profile.
