@@ -186,6 +186,7 @@ export function useBarcodeScanner(
     const { cartItems: currentCart } = useCartStore.getState()
     const existingLineWithBatch = batchId
       ? currentCart.find(ci =>
+          !ci.is_free_item &&
           (ci.item_code || ci.id) === itemCode &&
           (ci as { batch_no?: string }).batch_no === batchId
         )

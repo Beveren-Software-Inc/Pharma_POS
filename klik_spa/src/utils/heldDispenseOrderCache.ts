@@ -75,6 +75,8 @@ export async function loadCachedHeldDispenseToCart(): Promise<boolean> {
   }
 
   for (const item of cached.items) {
+    // Pricing rules regenerate free lines once the paid lines are back in the cart.
+    if (item.is_free_item) continue;
     await addToCartWithQuantity(
       {
         id: item.id,

@@ -409,7 +409,7 @@ const handleBarcodeDetected = useCallback(async (barcode: string) => {
     const dispensingLot = result.dispensing_lot
 
     const currentCart = useCartStore.getState().cartItems
-    const linesForItem = currentCart.filter(ci => (ci.item_code || ci.id) === itemCode)
+    const linesForItem = currentCart.filter(ci => !ci.is_free_item && (ci.item_code || ci.id) === itemCode)
 
     let targetLineKey: string | undefined
     let reusingExistingLine = false

@@ -748,6 +748,7 @@ def _get_invoice_items_with_returns(invoice_id, customer):
 			"batch_no": batch_no,
 			"serial_no": getattr(item_row, "serial_no", None),
 			"uom": getattr(item_row, "uom", None),
+			"is_free_item": int(getattr(item_row, "is_free_item", 0) or 0),
 		}
 		if has_dispensing_lot_col:
 			extra["custom_dispensing_lot"] = lot_text
