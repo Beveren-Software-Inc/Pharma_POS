@@ -6,7 +6,7 @@ from frappe import _
 from frappe.utils import flt
 
 from klik_pos.api.sales_invoice import get_current_pos_opening_entry
-from klik_pos.klik_pos.utils import get_current_pos_profile, pos_api
+from klik_pos.klik_pos.utils import NoPOSProfileError, get_current_pos_profile, pos_api
 
 
 def use_dispensing_lot_mode(pos_doc=None):
@@ -634,6 +634,10 @@ def _get_pos_context():
 	"""Get POS profile and warehouse context with safe fallbacks."""
 	try:
 		pos_doc = get_current_pos_profile()
+	except NoPOSProfileError:
+		# Expected while the POS loads products before the user opens a shift.
+		frappe.clear_last_message()
+		pos_doc = frappe._dict({})
 	except Exception:
 		frappe.log_error(frappe.get_traceback(), "get_current_pos_profile failed")
 		pos_doc = frappe._dict({})
@@ -1952,6 +1956,9 @@ def apply_pricing_rules_to_cart(cart_items, customer=None):
 			return []
 
 		context = _build_pricing_context(customer)
+		if context["pos_profile"].get("ignore_pricing_rule"):
+			return [_clear_pricing_rule(item) for item in cart_items]
+
 		erpnext_items = _prepare_erpnext_items(cart_items, context)
 
 		if not erpnext_items:
@@ -1961,6 +1968,9 @@ def apply_pricing_rules_to_cart(cart_items, customer=None):
 		result_items = _process_pricing_results(pricing_results, erpnext_items, cart_items, context)
 		return result_items
 
+	except NoPOSProfileError:
+		frappe.clear_last_message()
+		return cart_items
 	except Exception as e:
 		frappe.log_error(frappe.get_traceback(), f"Error applying pricing rules to cart: {e!s}")
 		return cart_items
@@ -2006,9 +2016,9 @@ def _prepare_erpnext_items(cart_items, context):
 	"""Convert cart items to ERPNext pricing rule format."""
 	erpnext_items = []
 
-	for item in cart_items:
+	for cart_index, item in enumerate(cart_items):
 		item_code = item.get("id") or item.get("item_code")
-		if not item_code:
+		if not item_code or item.get("is_free_item"):
 			continue
 
 		item_doc = frappe.get_cached_value("Item", item_code, ["item_group", "brand"], as_dict=True)
@@ -2016,75 +2026,14 @@ def _prepare_erpnext_items(cart_items, context):
 		if not item_doc:
 			continue
 
-		# Get original price from backend to pass to pricing rule
-		# This ensures pricing rules work with correct base price
 		item_uom = item.get("uom") or frappe.get_cached_value("Item", item_code, "stock_uom")
-		# Use context for price_list and customer to ensure correct price calculation
-		price_list = context.get("price_list")
-		customer = context.get("customer")
-
-		# First check for direct price entry for this UOM (same logic as get_item_uoms_and_prices)
-		direct_price_filters = {
-			"item_code": item_code,
-			"uom": item_uom,
-			"selling": 1,
-		}
-		if price_list and price_list.strip():
-			direct_price_filters["price_list"] = price_list
-
-		direct_price = frappe.db.get_value(
-			"Item Price",
-			direct_price_filters,
-			"price_list_rate",
-		)
-
-		# If no direct price with price_list, try without price_list
-		if not direct_price and price_list:
-			direct_price_filters.pop("price_list", None)
-			direct_price = frappe.db.get_value(
-				"Item Price",
-				direct_price_filters,
-				"price_list_rate",
-				order_by="modified desc",
-			)
-
-		if direct_price:
-			# Use direct price if found
-			base_price = float(direct_price)
-		else:
-			# No direct price - calculate from base UOM using conversion factor
-			item_doc = frappe.get_doc("Item", item_code)
-			stock_uom = item_doc.stock_uom
-
-			# Get base UOM price
-			base_price_info = fetch_item_price(
-				item_code, price_list=price_list, customer=customer, uom=stock_uom
-			)
-			base_uom_price = (
-				base_price_info.get("price", 0)
-				if base_price_info.get("price", 0) > 0
-				else item.get("price", 0)
-			)
-
-			# If UOM is different from stock_uom, apply conversion factor
-			if item_uom and item_uom != stock_uom:
-				conversion_factor = _get_uom_conversion_factor(item_code, item_uom)
-				if conversion_factor:
-					base_price = float(base_uom_price) * conversion_factor
-				else:
-					base_price = base_uom_price
-			else:
-				base_price = base_uom_price
-
-		# Fallback to cart item price if calculation failed
-		if base_price <= 0:
-			base_price = item.get("price", 0)
+		# Discount the price the cart already holds, so customer and UOM pricing is kept.
+		base_price = _get_undiscounted_cart_price(item)
 
 		item_qty = item.get("quantity", 1)
 
 		# Get conversion factor for the UOM to calculate stock_qty correctly
-		item_doc_full = frappe.get_doc("Item", item_code)
-		stock_uom = item_doc_full.stock_uom
+		stock_uom = frappe.get_cached_value("Item", item_code, "stock_uom")
 		conversion_factor = 1.0
 		if item_uom and item_uom != stock_uom:
 			uom_conversion = _get_uom_conversion_factor(item_code, item_uom)
@@ -2095,7 +2044,7 @@ def _prepare_erpnext_items(cart_items, context):
 
 		erpnext_item = {
 			"doctype": "Sales Invoice Item",
-			"name": "",
+			"name": str(cart_index),
 			"item_code": item_code,
 			"item_group": item_doc.item_group,
 			"brand": item_doc.brand or "",
@@ -2115,6 +2064,8 @@ def _apply_pricing_rules(erpnext_items, context):
 	"""Call ERPNext's pricing rule engine."""
 	# Build args dict - always include customer_group and territory from customer
 	args_dict = {
+		# ERPNext requires the transaction type to authorise pricing.
+		"doctype": "Sales Invoice",
 		"items": erpnext_items,
 		"company": context["company"],
 		"currency": context["currency"],
@@ -2155,56 +2106,44 @@ def _apply_pricing_rules(erpnext_items, context):
 	return results
 
 
+def _get_undiscounted_cart_price(cart_item):
+	"""Cart price before any pricing rule discount."""
+	if cart_item.get("has_pricing_rule") and cart_item.get("original_price") is not None:
+		return flt(cart_item.get("original_price"))
+	return flt(cart_item.get("price"))
+
+
+def _clear_pricing_rule(cart_item):
+	"""Undo a previously applied pricing rule; lines that never had one are untouched."""
+	if not cart_item.get("has_pricing_rule"):
+		return cart_item
+	return {
+		**cart_item,
+		"price": _get_undiscounted_cart_price(cart_item),
+		"original_price": _get_undiscounted_cart_price(cart_item),
+		"discount_percentage": 0,
+		"discount_amount": 0,
+		"pricing_rules": "",
+		"has_pricing_rule": 0,
+		"free_item_data": [],
+	}
+
+
 def _process_pricing_results(pricing_results, erpnext_items, cart_items, context):
-	"""Process pricing rule results and map back to cart items."""
-	result_items = []
-	# Create a map from item_code to cart_item for quick lookup
-	cart_item_map = {}
-	for cart_item in cart_items:
-		cart_item_code = cart_item.get("id") or cart_item.get("item_code")
-		if cart_item_code:
-			cart_item_map[cart_item_code] = cart_item
+	"""Map pricing results back to their cart lines, keeping the cart order."""
+	result_items = list(cart_items)
 
-	# Process each pricing result - they correspond to erpnext_items by index
-	for idx, pricing_result in enumerate(pricing_results):
-		if idx >= len(erpnext_items):
-			continue
+	# Results correspond to erpnext_items by index; "name" holds the cart line index.
+	for erpnext_item, pricing_result in zip(erpnext_items, pricing_results, strict=False):
+		index = int(erpnext_item["name"])
+		cart_item = cart_items[index]
 
-		# Get the item_code from the corresponding erpnext_item
-		erpnext_item = erpnext_items[idx]
-		item_code = erpnext_item.get("item_code")
-
-		if not item_code:
-			continue
-		# Find the matching cart item
-		cart_item = cart_item_map.get(item_code)
-		if not cart_item:
-			continue
-
-		# Check if pricing rule was applied
-		has_rule = _has_pricing_rule(pricing_result)
-
-		if not has_rule:
-			# No pricing rule - get original price from backend
-			result_items.extend(
-				_handle_no_pricing_rule(
-					erpnext_item,
-					[cart_item],  # Pass single item as list
-					context,
-				)
+		if _has_pricing_rule(pricing_result):
+			result_items[index] = _calculate_discounted_price(
+				cart_item, pricing_result, erpnext_item["price_list_rate"]
 			)
-			continue
-
-		# Pricing rule was applied - calculate discounted price
-		processed_item = _calculate_discounted_price(cart_item, pricing_result, context)
-		result_items.append(processed_item)
-
-	# Add unprocessed cart items (items not in erpnext_items)
-	processed_item_codes = {item.get("id") or item.get("item_code") for item in result_items}
-	for cart_item in cart_items:
-		cart_item_code = cart_item.get("id") or cart_item.get("item_code")
-		if cart_item_code and cart_item_code not in processed_item_codes:
-			result_items.append(cart_item)
+		else:
+			result_items[index] = _clear_pricing_rule(cart_item)
 
 	return result_items
 
@@ -2218,336 +2157,31 @@ def _has_pricing_rule(pricing_result):
 	return result
 
 
-def _extract_pricing_rule_names(pricing_result):
-	"""Extract pricing rule names from JSON string."""
-	import json
+def _calculate_discounted_price(cart_item, pricing_result, original_price):
+	"""Calculate final price after applying the rate, margin and discount from ERPNext."""
+	rate = pricing_result.get("price_list_rate")
+	rate = flt(original_price if rate is None else rate)
 
-	try:
-		pricing_rules_json = pricing_result.get("pricing_rules", "")
-		return json.loads(pricing_rules_json)
-	except (json.JSONDecodeError, TypeError):
-		return []
+	margin = flt(pricing_result.get("margin_rate_or_amount"))
+	if pricing_result.get("margin_type") == "Percentage":
+		rate *= 1 + margin / 100
+	elif pricing_result.get("margin_type") == "Amount":
+		rate += margin
 
-
-def _handle_no_pricing_rule(erpnext_item, cart_items, context):
-	"""Handle items without pricing rules - return with original price."""
-	item_code = erpnext_item.get("item_code")
-	if not item_code:
-		return []
-
-	for cart_item in cart_items:
-		cart_item_code = cart_item.get("id") or cart_item.get("item_code")
-		if cart_item_code == item_code:
-			item_uom = cart_item.get("uom")
-			price_list = context.get("price_list")
-			customer = context.get("customer")
-
-			# Use same logic as _prepare_erpnext_items: check direct price first, then calculate
-			direct_price_filters = {
-				"item_code": cart_item_code,
-				"uom": item_uom,
-				"selling": 1,
-			}
-			if price_list and price_list.strip():
-				direct_price_filters["price_list"] = price_list
-
-			direct_price = frappe.db.get_value(
-				"Item Price",
-				direct_price_filters,
-				"price_list_rate",
-			)
-
-			if not direct_price and price_list:
-				direct_price_filters.pop("price_list", None)
-				direct_price = frappe.db.get_value(
-					"Item Price",
-					direct_price_filters,
-					"price_list_rate",
-					order_by="modified desc",
-				)
-
-			if direct_price:
-				original_price = float(direct_price)
-			else:
-				# Calculate from base UOM, but prefer cart item price if it's already set correctly
-				cart_price = cart_item.get("price", 0)
-
-				# If cart already has a price > 0, check if it makes sense for this UOM
-				if cart_price > 0 and item_uom:
-					item_doc = frappe.get_doc("Item", cart_item_code)
-					stock_uom = item_doc.stock_uom
-
-					# Get base UOM price to validate cart price
-					base_price_info = fetch_item_price(
-						cart_item_code, price_list=price_list, customer=customer, uom=stock_uom
-					)
-					base_uom_price = base_price_info.get("price", 0)
-
-					if base_uom_price > 0:
-						if item_uom != stock_uom:
-							conversion_factor = _get_uom_conversion_factor(cart_item_code, item_uom)
-							if conversion_factor:
-								expected_price = float(base_uom_price) * conversion_factor
-								# If cart price is close to expected (within 5%), use cart price
-								if abs(cart_price - expected_price) / max(cart_price, expected_price) < 0.05:
-									original_price = cart_price
-								else:
-									original_price = expected_price
-							else:
-								original_price = cart_price
-						else:
-							# Same UOM, use cart price if close to base price
-							if abs(cart_price - base_uom_price) / max(cart_price, base_uom_price) < 0.05:
-								original_price = cart_price
-							else:
-								original_price = base_uom_price
-					else:
-						# No base price found, use cart price
-						original_price = cart_price
-				else:
-					# No cart price or UOM, calculate normally
-					item_doc = frappe.get_doc("Item", cart_item_code)
-					stock_uom = item_doc.stock_uom
-					base_price_info = fetch_item_price(
-						cart_item_code, price_list=price_list, customer=customer, uom=stock_uom
-					)
-					base_uom_price = (
-						base_price_info.get("price", 0) if base_price_info.get("price", 0) > 0 else 0
-					)
-
-					if item_uom and item_uom != stock_uom:
-						conversion_factor = _get_uom_conversion_factor(cart_item_code, item_uom)
-						if conversion_factor and base_uom_price > 0:
-							original_price = float(base_uom_price) * conversion_factor
-						else:
-							original_price = base_uom_price if base_uom_price > 0 else cart_price
-					else:
-						original_price = base_uom_price if base_uom_price > 0 else cart_price
-
-			# Final fallback to cart item price
-			if original_price <= 0:
-				original_price = cart_item.get("price", 0)
-
-			return [
-				{
-					**cart_item,
-					"price": original_price,
-					"original_price": original_price,
-				}
-			]
-
-	return []
-
-
-def _calculate_discounted_price(cart_item, pricing_result, context):
-	"""Calculate final price after applying discounts."""
-	cart_item_code = cart_item.get("id") or cart_item.get("item_code")
-	item_uom = cart_item.get("uom")
-	price_list = context.get("price_list")
-	customer = context.get("customer")
-
-	# 1) Determine the correct original/base price for this cart item and UOM
-	original_price = _get_original_price_for_cart_item(
-		cart_item_code=cart_item_code,
-		item_uom=item_uom,
-		cart_price=cart_item.get("price", 0),
-		price_list=price_list,
-		customer=customer,
-	)
-
-	# Final fallback to cart item price
-	if original_price <= 0:
-		original_price = cart_item.get("price", 0)
-
-	# 2) If ERPNext returned a price for the wrong UOM, recalculate discount on our original_price
-	recalc = _recalculate_price_for_wrong_uom(original_price, pricing_result, item_uom)
-	if recalc is not None:
-		final_price, final_discount_pct, final_discount_amt = recalc
-		return {
-			**cart_item,
-			"price": final_price,
-			"original_price": original_price,
-			"discount_percentage": final_discount_pct,
-			"discount_amount": final_discount_amt,
-			"pricing_rules": pricing_result.get("pricing_rules", ""),
-			"has_pricing_rule": pricing_result.get("has_pricing_rule", 0),
-			"free_item_data": pricing_result.get("free_item_data", []),
-		}
-
-	# 3) Normal case: apply ERPNext discount logic on our original_price
-	final_price = _apply_discount_logic(original_price, pricing_result)
+	discount_percentage = flt(pricing_result.get("discount_percentage"))
+	discount_amount = flt(pricing_result.get("discount_amount"))
+	if discount_percentage > 0:
+		discount_amount = rate * discount_percentage / 100
+	elif discount_amount > 0 and rate > 0:
+		discount_percentage = discount_amount / rate * 100
 
 	return {
 		**cart_item,
-		"price": final_price,
+		"price": max(0, rate - discount_amount),
 		"original_price": original_price,
-		"discount_percentage": pricing_result.get("discount_percentage", 0) or 0,
-		"discount_amount": pricing_result.get("discount_amount", 0) or 0,
+		"discount_percentage": discount_percentage,
+		"discount_amount": discount_amount,
 		"pricing_rules": pricing_result.get("pricing_rules", ""),
 		"has_pricing_rule": pricing_result.get("has_pricing_rule", 0),
 		"free_item_data": pricing_result.get("free_item_data", []),
 	}
-
-
-def _get_original_price_for_cart_item(cart_item_code, item_uom, cart_price, price_list, customer):
-	"""Resolve the base/original price for a cart item, respecting UOM and existing cart price."""
-	direct_price_filters = {
-		"item_code": cart_item_code,
-		"uom": item_uom,
-		"selling": 1,
-	}
-	if price_list and price_list.strip():
-		direct_price_filters["price_list"] = price_list
-
-	direct_price = frappe.db.get_value(
-		"Item Price",
-		direct_price_filters,
-		"price_list_rate",
-	)
-
-	if not direct_price and price_list:
-		direct_price_filters.pop("price_list", None)
-		direct_price = frappe.db.get_value(
-			"Item Price",
-			direct_price_filters,
-			"price_list_rate",
-			order_by="modified desc",
-		)
-
-	if direct_price:
-		return float(direct_price)
-
-	# Calculate from base UOM, but prefer cart item price if it's already set correctly
-	item_doc = frappe.get_doc("Item", cart_item_code)
-	stock_uom = item_doc.stock_uom
-
-	# If cart already has a price, validate it against expected UOM price
-	if cart_price > 0 and item_uom:
-		base_price_info = fetch_item_price(
-			cart_item_code, price_list=price_list, customer=customer, uom=stock_uom
-		)
-		base_uom_price = base_price_info.get("price", 0)
-
-		if base_uom_price > 0:
-			if item_uom != stock_uom:
-				conversion_factor = _get_uom_conversion_factor(cart_item_code, item_uom)
-				if conversion_factor:
-					expected_price = float(base_uom_price) * conversion_factor
-					# If cart price is close to expected (within 5%), use cart price
-					if abs(cart_price - expected_price) / max(cart_price, expected_price) < 0.05:
-						return cart_price
-					return expected_price
-				return cart_price
-			if abs(cart_price - base_uom_price) / max(cart_price, base_uom_price) < 0.05:
-				return cart_price
-			return base_uom_price
-
-		# No base price found, use cart price
-		return cart_price
-
-	# No cart price or UOM, calculate normally from base UOM
-	base_price_info = fetch_item_price(
-		cart_item_code, price_list=price_list, customer=customer, uom=stock_uom
-	)
-	base_uom_price = base_price_info.get("price", 0) if base_price_info.get("price", 0) > 0 else 0
-
-	if item_uom and item_uom != stock_uom:
-		conversion_factor = _get_uom_conversion_factor(cart_item_code, item_uom)
-		if conversion_factor and base_uom_price > 0:
-			return float(base_uom_price) * conversion_factor
-		return base_uom_price if base_uom_price > 0 else cart_price
-
-	return base_uom_price if base_uom_price > 0 else cart_price
-
-
-def _recalculate_price_for_wrong_uom(original_price, pricing_result, item_uom):
-	"""If ERPNext priced a different UOM, recompute discount on our original_price."""
-	if not item_uom or original_price <= 0:
-		return None
-
-	pricing_result_rate = pricing_result.get("price_list_rate")
-	if pricing_result_rate is None:
-		return None
-
-	discount_percentage = pricing_result.get("discount_percentage", 0) or 0
-	discount_amount = pricing_result.get("discount_amount", 0) or 0
-
-	# If the pricing_result_rate is significantly different from our calculated original_price
-	# (more than 50% difference), it's likely calculated for wrong UOM
-	price_diff_ratio = abs(pricing_result_rate - original_price) / max(pricing_result_rate, original_price)
-	if price_diff_ratio <= 0.5:
-		return None
-
-	# Pricing rule returned price for wrong UOM, recalc discount on correct UOM price
-	if pricing_result_rate < original_price:
-		calculated_discount_pct = ((original_price - pricing_result_rate) / original_price) * 100
-		# Use the calculated discount or the one from pricing_result
-		effective_discount = discount_percentage if discount_percentage > 0 else calculated_discount_pct
-		if effective_discount > 0:
-			final_price = original_price * (1 - effective_discount / 100)
-		elif discount_amount > 0:
-			final_price = max(0, original_price - discount_amount)
-		else:
-			final_price = original_price
-	else:
-		# Use discount from pricing_result
-		if discount_percentage > 0:
-			final_price = original_price * (1 - discount_percentage / 100)
-		elif discount_amount > 0:
-			final_price = max(0, original_price - discount_amount)
-		else:
-			final_price = original_price
-
-	final_discount_pct = (
-		discount_percentage
-		if discount_percentage > 0
-		else ((original_price - final_price) / original_price * 100)
-	)
-	final_discount_amt = discount_amount if discount_amount > 0 else (original_price - final_price)
-	return final_price, final_discount_pct, final_discount_amt
-
-
-def _apply_discount_logic(original_price, pricing_result):
-	"""Apply discount based on pricing rule type."""
-	pricing_rule_for = pricing_result.get("pricing_rule_for", "")
-	discount_percentage = pricing_result.get("discount_percentage", 0) or 0
-	discount_amount = pricing_result.get("discount_amount", 0) or 0
-	price_list_rate = pricing_result.get("price_list_rate")
-
-	if price_list_rate is not None:
-		if pricing_rule_for == "Rate":
-			# Explicitly Rate type - use the rate
-			return price_list_rate
-		elif price_list_rate != original_price:
-			# Use it even if pricing_rule_for is not set correctly
-			return price_list_rate
-
-	# Apply discount based on type
-	if pricing_rule_for == "Discount Percentage":
-		# Use percentage discount
-		if discount_percentage > 0:
-			return original_price * (1 - discount_percentage / 100)
-		# discount_amount is already calculated from percentage, don't subtract it again
-
-	elif pricing_rule_for == "Discount Amount":
-		# Use amount discount
-		if discount_amount > 0:
-			return max(0, original_price - discount_amount)
-
-	# Fallback: try percentage first, then amount
-	if discount_percentage > 0:
-		return original_price * (1 - discount_percentage / 100)
-	elif discount_amount > 0:
-		return max(0, original_price - discount_amount)
-
-	return original_price
-
-
-def _add_unprocessed_items(result_items, cart_items):
-	"""Add cart items that weren't processed by pricing rules."""
-	processed_item_codes = {item.get("id") or item.get("item_code") for item in result_items}
-
-	for cart_item in cart_items:
-		cart_item_code = cart_item.get("id") or cart_item.get("item_code")
-		if cart_item_code and cart_item_code not in processed_item_codes:
-			result_items.append(cart_item)

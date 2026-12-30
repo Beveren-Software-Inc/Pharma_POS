@@ -1489,7 +1489,9 @@ export default function OrderSummary({
         id: item.id,
         name: item.name,
         category: item.category,
-        price: item.price,
+        price: (item as CartItem & { has_pricing_rule?: number }).has_pricing_rule
+          ? ((item as CartItem & { original_price?: number }).original_price ?? item.price)
+          : item.price,
         image: item.image,
         available: item.available,
         uom: uomToUse,
@@ -4362,7 +4364,7 @@ const handleSetBatch = (event: CustomEvent) => {
     lineKey = detailLineKey;
   } else {
     const currentCart = useCartStore.getState().cartItems;
-    const matches = currentCart.filter(ci => (ci.item_code || ci.id) === itemCode);
+    const matches = currentCart.filter(ci => !ci.is_free_item && (ci.item_code || ci.id) === itemCode);
     const item = forLastAdded && matches.length > 0 ? matches[matches.length - 1] : matches[0];
     lineKey = item ? getLineKey(item) : undefined;
   }
@@ -4421,7 +4423,7 @@ const handleSetSerial = (event: CustomEvent) => {
     lineKey = detailLineKey;
   } else {
     const currentCart = useCartStore.getState().cartItems;
-    const matches = currentCart.filter(ci => (ci.item_code || ci.id) === itemCode);
+    const matches = currentCart.filter(ci => !ci.is_free_item && (ci.item_code || ci.id) === itemCode);
     const item = forLastAdded && matches.length > 0 ? matches[matches.length - 1] : matches[0];
     lineKey = item ? getLineKey(item) : undefined;
   }
@@ -4515,7 +4517,7 @@ const handleSetSerial = (event: CustomEvent) => {
     Object.keys(nextPending).forEach(itemCode => {
       const pending = nextPending[itemCode]
       if (!pending) return
-      const matches = cartItems.filter(ci => (ci.item_code || ci.id) === itemCode)
+      const matches = cartItems.filter(ci => !ci.is_free_item && (ci.item_code || ci.id) === itemCode)
       const target = (pending as { forLastAdded?: boolean }).forLastAdded && matches.length > 0
         ? matches[matches.length - 1]
         : matches[0]
@@ -5223,7 +5225,7 @@ const handleSetSerial = (event: CustomEvent) => {
                       )}
                     </div>
 
-                    {duplicateLineEnabled && (
+                    {duplicateLineEnabled && !item.is_free_item && (
                       <div className="flex-shrink-0 ml-1">
                         <button
                           type="button"

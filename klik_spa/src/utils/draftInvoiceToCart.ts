@@ -18,6 +18,7 @@ export interface InvoiceItem {
   dispensing_lot_serials?: string;
   uom?: string;
   is_delivery_charge?: number | boolean;
+  is_free_item?: number | boolean;
   item_tax_template?: string | null;
 }
 
@@ -51,6 +52,8 @@ export async function addDraftInvoiceToCart(invoiceId: string): Promise<boolean>
     let deliveryDistanceKm: number | null = null;
 
     for (const item of invoiceData.items as InvoiceItem[]) {
+      // Pricing rules regenerate free lines once the paid lines are back in the cart.
+      if (item.is_free_item) continue;
       const description = item.description || "";
       const isDeliveryCharge =
         Boolean(item.is_delivery_charge) ||

@@ -33,7 +33,7 @@ export function findLastCartLineForItem(
 ): CartItem | undefined {
   for (let i = cartItems.length - 1; i >= 0; i--) {
     const line = cartItems[i];
-    if (line.id === itemId || line.item_code === itemId) {
+    if (!line.is_free_item && (line.id === itemId || line.item_code === itemId)) {
       return line;
     }
   }

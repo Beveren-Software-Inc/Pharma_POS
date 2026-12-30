@@ -58,6 +58,10 @@ def pos_api(fn):
 	return frappe.whitelist(allow_guest=False)(wrapper)
 
 
+class NoPOSProfileError(frappe.ValidationError):
+	"""The user has no open POS shift and is not assigned to a POS Profile."""
+
+
 def get_current_pos_profile():
 	"""Get the active POS Profile with identity-only caching keyed by user and opening entry.
 
@@ -80,7 +84,7 @@ def get_current_pos_profile():
 		else:
 			pos_profile_name = frappe.get_value("POS Profile User", {"user": user}, "parent")
 			if not pos_profile_name:
-				frappe.throw(_("No POS Profile found for user {0}").format(user))
+				frappe.throw(_("No POS Profile found for user {0}").format(user), NoPOSProfileError)
 
 		# Cache identity (name) only
 		_cached_pos_profiles[cache_key] = pos_profile_name

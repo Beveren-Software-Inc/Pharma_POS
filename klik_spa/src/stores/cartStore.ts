@@ -128,6 +128,21 @@ function hasUserEditedRate(item: CartItem): boolean {
   return !!(item as CartItem & { rate_edited?: boolean }).rate_edited;
 }
 
+const lineKeyOf = (item: { id: string; cartLineId?: string }) => item.cartLineId || item.id;
+
+/** Set a fresh undiscounted price, dropping any pricing rule applied to the old one. */
+function withFreshBasePrice(item: CartItem, price: number): CartItem {
+  return {
+    ...item,
+    price,
+    original_price: price,
+    discount_percentage: undefined,
+    discount_amount: undefined,
+    pricing_rules: undefined,
+    has_pricing_rule: undefined,
+  } as CartItem;
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function mergePricingResultsWithFreeItems(baseCartItems: CartItem[], pricingResults: any[]): CartItem[] {
   // Update base items with discounts / pricing rule info
@@ -135,7 +150,7 @@ function mergePricingResultsWithFreeItems(baseCartItems: CartItem[], pricingResu
     if (hasUserEditedRate(item)) {
       return item
     }
-    const pricingRuleItem = pricingResults.find((pr) => pr.id === item.id)
+    const pricingRuleItem = pricingResults.find((pr) => lineKeyOf(pr) === lineKeyOf(item))
     if (!pricingRuleItem) {
       return item
     }
@@ -161,7 +176,8 @@ function mergePricingResultsWithFreeItems(baseCartItems: CartItem[], pricingResu
       return
     }
 
-    freeData.forEach((fd: any) => {
+    const source = baseCartItems.find((item) => lineKeyOf(item) === lineKeyOf(pricingRuleItem))
+    freeData.forEach((fd: any, index: number) => {
       const qty = fd.qty || fd.free_qty || 0
       if (!fd.item_code || qty <= 0) {
         return
@@ -169,6 +185,17 @@ function mergePricingResultsWithFreeItems(baseCartItems: CartItem[], pricingResu
 
       freeItems.push({
         id: fd.item_code, // keep id = item_code so invoice builder can use it
+        // Own key so the free line never collides with a paid line of the same item.
+        cartLineId: `free::${lineKeyOf(pricingRuleItem)}::${fd.item_code}::${index}`,
+        allowDuplicate: true,
+        conversion_factor: fd.conversion_factor || 1,
+        stock_uom: fd.stock_uom,
+        ...(source && source.id === fd.item_code
+          ? {
+              has_batch_no: source.has_batch_no,
+              item_tax_template: source.item_tax_template,
+            }
+          : {}),
         // CartItem core fields
         name: fd.item_name || fd.item_code,
         category: 'Free Item',
@@ -178,7 +205,6 @@ function mergePricingResultsWithFreeItems(baseCartItems: CartItem[], pricingResu
         // Helpful extra fields for backend / UI
         item_code: fd.item_code,
         uom: fd.uom,
-        // @ts-expect-error: runtime flag, optional on CartItem
         is_free_item: true,
         pricing_rules: fd.pricing_rules,
       })
@@ -238,7 +264,7 @@ export const useCartStore = create<CartState>()(
         // Only merge into an existing line when duplicates are NOT explicitly allowed.
         // For serial / batch-managed items (allowDuplicate=true), always create a new row.
         const existingItem = !item.allowDuplicate
-          ? state.cartItems.find((cartItem) => cartItem.id === item.id && !cartItem.allowDuplicate)
+          ? state.cartItems.find((cartItem) => cartItem.id === item.id && !cartItem.allowDuplicate && !cartItem.is_free_item)
           : undefined;
 
         // Services have no stock quantity. Stock items still cannot be sold at zero.
@@ -265,6 +291,7 @@ export const useCartStore = create<CartState>()(
                 : cartItem;
             }),
           }));
+          await get().applyPricingRules();
           return;
         }
         {
@@ -310,7 +337,7 @@ export const useCartStore = create<CartState>()(
       addToCartWithQuantity: async (item, quantity) => {
         const state = get();
         const existingItem = !item.allowDuplicate
-          ? state.cartItems.find((cartItem) => cartItem.id === item.id && !cartItem.allowDuplicate)
+          ? state.cartItems.find((cartItem) => cartItem.id === item.id && !cartItem.allowDuplicate && !cartItem.is_free_item)
           : undefined;
 
         // Check if item has available quantity
@@ -431,7 +458,7 @@ export const useCartStore = create<CartState>()(
                 before: { uom: item.uom, price: item.price },
                 after: { uom, price }
               });
-              return { ...item, uom, price, conversion_factor: conversionFactor };
+              return { ...withFreshBasePrice(item, price), uom, conversion_factor: conversionFactor };
             }
             return item;
           });
@@ -586,7 +613,7 @@ export const useCartStore = create<CartState>()(
                 }
               }
 
-              return { ...item, price: newPrice };
+              return withFreshBasePrice(item, newPrice);
             }
             return item;
           });
