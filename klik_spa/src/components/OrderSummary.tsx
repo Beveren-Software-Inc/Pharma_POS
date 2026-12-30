@@ -1543,7 +1543,7 @@ export default function OrderSummary({
     [useDispenseLot, updateDispensingLotsForItems]
   );
 
-  const { templates: itemTaxTemplates } = useItemTaxTemplates();
+  const { templates: itemTaxTemplates, loaded: itemTaxTemplatesLoaded } = useItemTaxTemplates();
   const itemTaxTemplateNames = cartItems
     .map((item) => (item as { item_tax_template?: string }).item_tax_template)
     .filter(Boolean) as string[];
@@ -5500,6 +5500,14 @@ const handleSetSerial = (event: CustomEvent) => {
                                   className={cartFieldInputClass}
                                 >
                                   <option value="">— None (0%) —</option>
+                                  {/* The item's assigned tax still applies when its template is hidden from POS. */}
+                                  {itemTaxTemplatesLoaded &&
+                                    lineTaxTemplate &&
+                                    !itemTaxTemplates.some((t) => t.id === lineTaxTemplate) && (
+                                      <option value={lineTaxTemplate} hidden disabled>
+                                        {`Item default (${lineVatRate}%)`}
+                                      </option>
+                                    )}
                                   {itemTaxTemplates.map((t) => (
                                     <option key={t.id} value={t.id}>
                                       {t.name}

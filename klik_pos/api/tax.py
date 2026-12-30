@@ -103,15 +103,24 @@ def get_item_tax_template_for_item(item_code, company=None):
 
 @pos_api
 def get_item_tax_templates(company=None):
-	"""List Item Tax Templates for the company (for cart dropdown)."""
+	"""List Item Tax Templates for the company (for cart dropdown).
+
+	Only templates with "Use in POS" ticked are listed. This controls the dropdown
+	only; tax already assigned to an item is still calculated.
+	"""
 	try:
 		company = company or frappe.defaults.get_user_default("Company")
 		if not company:
 			return {"success": True, "data": []}
 
+		filters = {"company": company, "disabled": 0}
+		# The column exists only after `bench migrate` has synced the fixture.
+		if frappe.db.has_column("Item Tax Template", "custom_use_in_pos"):
+			filters["custom_use_in_pos"] = 1
+
 		templates = frappe.get_all(
 			"Item Tax Template",
-			filters={"company": company, "disabled": 0},
+			filters=filters,
 			fields=["name", "title"],
 			order_by="title asc",
 		)
