@@ -8,6 +8,7 @@ export interface ItemTaxTemplateOption {
 export function useItemTaxTemplates() {
   const [templates, setTemplates] = useState<ItemTaxTemplateOption[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -21,6 +22,7 @@ export function useItemTaxTemplates() {
         if (cancelled) return;
         if (data?.message?.success && data?.message?.data) {
           setTemplates(data.message.data);
+          setLoaded(true);
         } else {
           setTemplates([]);
         }
@@ -36,5 +38,5 @@ export function useItemTaxTemplates() {
     };
   }, []);
 
-  return { templates, loading };
+  return { templates, loading, loaded };
 }
