@@ -297,10 +297,14 @@ def create_employee_dispense_invoice(
 	if not frappe.db.exists("Employee", employee):
 		frappe.throw(_("Employee {0} not found").format(employee))
 
+	from klik_pos.api.batch_and_lot import is_batch_and_lot_required, validate_batch_and_lot
 	from klik_pos.api.sales_order import (
 		_create_and_submit_delivery_note_from_sales_order,
 		_get_active_pos_profile,
 	)
+
+	validate_batch_and_lot(items, "Delivery Note")
+	batch_and_lot_required = is_batch_and_lot_required("Delivery Note")
 
 	pos_profile = _get_active_pos_profile()
 	company = (
@@ -371,6 +375,12 @@ def create_employee_dispense_invoice(
 			batch_no = row.get("batch_no") or row.get("batchNumber")
 			if batch_no and frappe.db.has_column("Sales Order Item", "batch_no"):
 				line["batch_no"] = batch_no
+			if batch_and_lot_required:
+				# The Delivery Note made from this order needs what the cashier selected.
+				lot = row.get("dispensingLot") or row.get("dispensing_lot") or row.get("custom_dispensing_lot")
+				for field, value in (("custom_batch", batch_no), ("custom_dispensing_lot", lot)):
+					if value and frappe.db.has_column("Sales Order Item", field):
+						line[field] = value
 			serial_no = row.get("serial_no") or row.get("serialNumber")
 			if serial_no and frappe.db.has_column("Sales Order Item", "serial_no"):
 				line["serial_no"] = serial_no

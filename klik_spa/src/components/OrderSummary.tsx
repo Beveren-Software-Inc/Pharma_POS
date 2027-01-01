@@ -24,6 +24,7 @@ import AdditionalAmountModal from "./AdditionalAmountModal";
 import PharmacyServiceModal from "./PharmacyServiceModal";
 import type { PharmacyServiceItem } from "../services/pharmacyService";
 import { createDraftSalesInvoice } from "../services/salesInvoice";
+import { getMissingBatchOrLot } from "../services/batchAndLot";
 import { useCustomers } from "../hooks/useCustomers";
 import { useProducts } from "../hooks/useProducts";
 import { toast } from "react-toastify";
@@ -3760,6 +3761,38 @@ const pages = labels.map((label) => `
     }
   };
 
+  /** Name every item without a batch or dispensing lot before payment or dispensing. */
+  const confirmCartBatchAndLot = async (): Promise<boolean> => {
+    try {
+      const missing = await getMissingBatchOrLot(
+        cartItems.map((item) => {
+          const lineKey = getLineKey(item);
+          const discount = itemDiscounts[lineKey] || itemDiscounts[item.id];
+          const line = item as CartItem & {
+            batch_no?: string;
+            serial_no?: string;
+            dispensing_lot?: string;
+            alternative_drug?: string;
+          };
+          return {
+            id: line.alternative_drug || discount?.alternativeDrug || item.item_code || item.id,
+            name: item.name,
+            batchNumber: line.batch_no || discount?.batchNumber || null,
+            serialNumber: line.serial_no || discount?.serialNumber || null,
+            dispensingLot: line.dispensing_lot || discount?.dispensingLot || null,
+          };
+        })
+      );
+      if (missing.length === 0) return true;
+      toast.error(`Cannot sell yet:\n${missing.map((message) => `• ${message}`).join("\n")}`);
+      return false;
+    } catch (error) {
+      console.error("Batch and lot check failed:", error);
+      // Only a failed lookup; the server checks again on submit.
+      return true;
+    }
+  };
+
   const handleDispense = async () => {
     let customer = selectedCustomer;
     if (!customer && isHospitalPharmacy && selectedPatient) {
@@ -3770,11 +3803,13 @@ const pages = labels.map((label) => `
       return;
     }
     if (!isHospitalPharmacy) {
+      if (!(await confirmCartBatchAndLot())) return;
       if (!(await confirmCartBatchExpiry())) return;
       setShowPaymentDialog(true);
       return;
     }
     if (!validateHospitalDispense()) return;
+    if (!(await confirmCartBatchAndLot())) return;
     if (!(await confirmCartBatchExpiry())) return;
     setShowClinicalAppropriatenessConfirm(true);
   };

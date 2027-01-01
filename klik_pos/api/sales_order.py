@@ -614,10 +614,20 @@ def _create_and_submit_delivery_note_from_sales_order(sales_order_name, pos_prof
 		cost_center = _resolve_pos_cost_center(pos_profile)
 	_apply_cost_center_to_delivery_note(dn, cost_center)
 	_apply_delivery_note_posting_date(dn, sales_order_name)
+	_apply_selected_batches(dn)
 
 	dn.insert(ignore_permissions=True)
 	dn.submit()
 	return dn.name
+
+
+def _apply_selected_batches(dn):
+	"""Keep the batch the cashier selected; the mapped note has ERPNext's first batch instead."""
+	try:
+		from beveren_health.beveren_health.customize.dispensing_lot import set_batches_selected_on_order
+	except ImportError:
+		return
+	set_batches_selected_on_order(dn)
 
 
 def _resolve_dispense_date(data):
@@ -906,6 +916,10 @@ def create_and_submit_hospital_sales_order(data):
 		from klik_pos.api.batch_expiry import validate_pos_items_batch_expiry
 
 		validate_pos_items_batch_expiry(items)
+
+		from klik_pos.api.batch_and_lot import validate_batch_and_lot
+
+		validate_batch_and_lot(items, "Delivery Note")
 
 		pos_profile = _get_active_pos_profile()
 		if not _to_bool(getattr(pos_profile, "custom_is_hospital_pharmacy", 0)):
