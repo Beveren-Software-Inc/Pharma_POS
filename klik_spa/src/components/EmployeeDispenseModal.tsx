@@ -84,6 +84,7 @@ export default function EmployeeDispenseModal({
           uom: item.uom,
           batch_no: (item as { batch_no?: string }).batch_no || discount.batchNumber,
           serial_no: (item as { serial_no?: string }).serial_no || discount.serialNumber,
+          dispensingLot: (item as { dispensing_lot?: string }).dispensing_lot || discount.dispensingLot,
         };
       });
 
