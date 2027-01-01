@@ -554,6 +554,16 @@ def get_item_by_identifier(code: str, item_code=None):
 		frappe.throw(_("Error fetching item by identifier: {0}").format(str(e)))
 
 
+def _get_full_pack_lots(lot_names):
+	"""Lots that can be sold as a PACK, decided by the same rule as the sale itself."""
+	try:
+		from beveren_health.beveren_health.customize.dispensing_lot import get_full_pack_lots
+	except ImportError:
+		# An older beveren_health: the sale still checks the lot on submit.
+		return set()
+	return get_full_pack_lots(lot_names)
+
+
 @pos_api
 def get_dispensing_lots_for_item(item_code: str, batch_no=None):
 	"""Available dispensing lots for POS serial picker (replaces Serial No when configured)."""
@@ -604,13 +614,13 @@ def get_dispensing_lots_for_item(item_code: str, batch_no=None):
 			key=lambda l: (str(_expiry.get(l.get("batch_no")) or "9999-12-31"), l.get("creation") or "")
 		)
 
+		full_packs = _get_full_pack_lots([lot.name for lot in lots])
 		result = []
 		for lot in lots:
 			remaining = flt(lot.remaining_qty)
 			initial = flt(lot.initial_qty)
 			serial = (lot.serial_no or lot.name or "").strip()
 			uom = lot.uom or ""
-			pack_sale_allowed = remaining >= initial and initial > 0
 			result.append(
 				{
 					"name": lot.name,
@@ -620,7 +630,7 @@ def get_dispensing_lots_for_item(item_code: str, batch_no=None):
 					"uom": uom,
 					"stock_uom": lot.stock_uom,
 					"batch_no": lot.batch_no,
-					"pack_sale_allowed": pack_sale_allowed,
+					"pack_sale_allowed": lot.name in full_packs,
 					"label": f"{remaining:g} {uom} | {serial}" if uom else serial,
 				}
 			)
